@@ -1,0 +1,9 @@
+{
+  "apiKey": "",
+  "model": "",
+  "baseUrl": "not-a-url",
+  "knowledgeDir": "/fixture/missing",
+  "maxTokens": 16384,
+  "effort": "medium",
+  "permissionMode": "ask"
+}

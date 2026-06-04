@@ -1,0 +1,32 @@
+{
+  "name": "bobo-cli-environment-doctor",
+  "version": "1.0.0",
+  "summary": "Adds a public-safe, fixture-tested Bobo CLI doctor command that diagnoses Node.js support, missing provider configuration, required binaries, knowledge directory readability, and workspace write permission before users run agent commands.",
+  "interface": {
+    "type": "cli-command",
+    "command": "bobo doctor",
+    "module": "src/doctor.ts",
+    "output_contract": "Plain-text PASS/WARN/FAIL rows followed by a Result line. Output hides provider keys and avoids local absolute paths."
+  },
+  "runtime": {
+    "language": "TypeScript",
+    "node": ">=18",
+    "package_manager": "npm",
+    "safe_external_actions": "No private credentials, live accounts, network calls, or destructive operations are required. The workspace write check creates and removes a temporary .bobo-doctor-probe file."
+  },
+  "acceptance": {
+    "smoke_command": "npm run build && npm test -- --run tests/doctor.test.ts",
+    "expected_output": "The build completes and Vitest reports tests/doctor.test.ts passing, including configured-provider and failure-sanitization fixtures.",
+    "fixtures": [
+      "tests/fixtures/doctor/good-config.json",
+      "tests/fixtures/doctor/bad-config.json"
+    ]
+  },
+  "standardization": {
+    "reuse_level": "L1",
+    "protocol": "clawhunt-delivery-protocol",
+    "protocol_version": "0.1.0",
+    "public_safe": true,
+    "required_manifest_keys_present": true
+  }
+}

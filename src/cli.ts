@@ -3,7 +3,6 @@
  */
 
 import { Command } from 'commander';
-import { execSync } from 'node:child_process';
 import { readFileSync, existsSync, mkdirSync, copyFileSync, writeFileSync, readdirSync, statSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import chalk from 'chalk';
@@ -37,6 +36,7 @@ import { listSpawnableRoles } from './agents/spawn.js';
 import { recoverContext, buildRecoveryPrompt } from './state/recovery.js';
 import { readProjectMemory, addMemoryEntry, queryMemory, appendNotepad, readNotepad } from './state/project-memory.js';
 import { renderStatusPanel, type HUDState } from './ui/hud.js';
+import { formatDoctorReport, runDoctor } from './doctor.js';
 import type { EffortLevel } from './config.js';
 
 /**
@@ -184,62 +184,14 @@ export function registerCommands(program: Command): void {
   // ─── Doctor subcommand ───────────────────────────────────────
   program
     .command('doctor')
-    .description('Check environment dependencies for skills')
+    .description('Diagnose config, runtime, provider, and workspace readiness')
     .action(() => {
-      printLine(chalk.cyan.bold('\n🩺 Bobo Doctor — Environment Check\n'));
-
-      const checks: Array<{ name: string; cmd: string; required: boolean }> = [
-        { name: 'Node.js', cmd: 'node --version', required: true },
-        { name: 'Python 3', cmd: 'python3 --version', required: false },
-        { name: 'pip3', cmd: 'pip3 --version', required: false },
-        { name: 'Git', cmd: 'git --version', required: true },
-        { name: 'ffmpeg', cmd: 'ffmpeg -version', required: false },
-        { name: 'npm', cmd: 'npm --version', required: true },
-        { name: 'curl', cmd: 'curl --version', required: false },
-      ];
-
-      let allGood = true;
-      for (const check of checks) {
-        try {
-          const output = execSync(check.cmd, { timeout: 5000, stdio: 'pipe' }).toString().trim().split('\n')[0];
-          printLine(`  ${chalk.green('✓')} ${check.name.padEnd(12)} ${chalk.dim(output)}`);
-        } catch (_) {
-          /* intentionally ignored: skill metadata read failure */
-          const icon = check.required ? chalk.red('✗') : chalk.yellow('○');
-          const label = check.required ? chalk.red('MISSING (required)') : chalk.yellow('not found (optional)');
-          printLine(`  ${icon} ${check.name.padEnd(12)} ${label}`);
-          if (check.required) allGood = false;
-        }
-      }
-
-      const config = loadConfig();
-      if (config.apiKey) {
-        printLine(`  ${chalk.green('✓')} ${'API Key'.padEnd(12)} ${chalk.dim('configured')}`);
-      } else {
-        printLine(`  ${chalk.red('✗')} ${'API Key'.padEnd(12)} ${chalk.red('not set — run: bobo config set apiKey <key>')}`);
-        allGood = false;
-      }
-
-      const boboMd = existsSync(join(process.cwd(), 'BOBO.md'));
-      printLine(`  ${boboMd ? chalk.green('✓') : chalk.yellow('○')} ${'BOBO.md'.padEnd(12)} ${boboMd ? chalk.dim('found') : chalk.yellow('not found — run: bobo init')}`);
-
-      const skillsDir = join(getConfigDir(), 'skills');
-      if (existsSync(skillsDir)) {
-        const count = readdirSync(skillsDir).filter(f => {
-          try { return statSync(join(skillsDir, f)).isDirectory(); } catch (_) { return false; /* intentionally ignored: stat failure */ }
-        }).length;
-        printLine(`  ${chalk.green('✓')} ${'Skills'.padEnd(12)} ${chalk.dim(`${count} installed`)}`);
-      } else {
-        printLine(`  ${chalk.yellow('○')} ${'Skills'.padEnd(12)} ${chalk.yellow('none — run: bobo init')}`);
-      }
-
-      printLine();
-      if (allGood) {
-        printSuccess('All required dependencies are available! 🐕');
-      } else {
-        printWarning('Some required dependencies are missing.');
-      }
-      printLine();
+      const report = runDoctor({
+        config: loadConfig(),
+        cwd: process.cwd(),
+      });
+      printLine(formatDoctorReport(report));
+      if (!report.ok) process.exit(1);
     });
 
   // ─── Spawn subcommand ────────────────────────────────────────

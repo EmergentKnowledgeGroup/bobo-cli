@@ -1,0 +1,9 @@
+{
+  "apiKey": "sk-test-hidden",
+  "model": "claude-sonnet-4-20250514",
+  "baseUrl": "https://api.anthropic.com/v1",
+  "knowledgeDir": "/fixture/knowledge",
+  "maxTokens": 16384,
+  "effort": "medium",
+  "permissionMode": "ask"
+}
